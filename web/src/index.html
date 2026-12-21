@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>hajimi-paw · Multi-Node Operations Hub</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='38' r='17' fill='%2310b981'/%3E%3Ccircle cx='14' cy='24' r='7' fill='%2310b981'/%3E%3Ccircle cx='27' cy='15' r='7' fill='%2310b981'/%3E%3Ccircle cx='41' cy='15' r='7' fill='%2310b981'/%3E%3Ccircle cx='53' cy='24' r='7' fill='%2310b981'/%3E%3C/svg%3E" />
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <canvas id="wave-canvas" aria-hidden="true"></canvas>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <!-- Login -->
+  <section id="login-screen" class="login-screen hidden">
+    <div class="login-card glass">
+      <div class="login-brand">
+        <svg class="paw-logo large" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="paw-pad" cx="32" cy="39" r="16"/>
+          <circle class="paw-toe" cx="14" cy="25" r="6.5"/>
+          <circle class="paw-toe" cx="26" cy="15" r="6.5"/>
+          <circle class="paw-toe" cx="38" cy="15" r="6.5"/>
+          <circle class="paw-toe" cx="50" cy="25" r="6.5"/>
+          <circle class="paw-pulse" cx="47" cy="47" r="4"/>
+        </svg>
+        <div>
+          <h1>hajimi-paw</h1>
+          <p class="muted">Multi-Node Operations Hub · v2.0</p>
+        </div>
+      </div>
+      <form id="login-form" class="stack">
+        <label for="login-password">Admin password</label>
+        <input id="login-password" type="password" autocomplete="current-password" placeholder="OAUTH_ADMIN_PASSWORD" required />
+        <button type="submit" class="btn primary">Sign in</button>
+        <p id="login-error" class="error-text"></p>
+      </form>
+      <p class="muted small">Session cookie is HttpOnly and SameSite=Lax.</p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="paw-logo" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="paw-pad" cx="32" cy="39" r="16"/>
+          <circle class="paw-toe" cx="14" cy="25" r="6.5"/>
+          <circle class="paw-toe" cx="26" cy="15" r="6.5"/>
+          <circle class="paw-toe" cx="38" cy="15" r="6.5"/>
+          <circle class="paw-toe" cx="50" cy="25" r="6.5"/>
+          <circle class="paw-pulse" cx="47" cy="47" r="4"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">hajimi-paw</span>
+          <span class="brand-version">v2.0</span>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Main navigation">
+        <button class="tab active" data-tab="nodes">Nodes</button>
+        <button class="tab" data-tab="vault">Vault</button>
+        <button class="tab" data-tab="activity">Activity</button>
+        <button class="tab" data-tab="settings">Settings</button>
+      </nav>
+      <div class="top-actions">
+        <button id="bg-toggle" class="icon-btn" title="Toggle ASCII wave background" aria-label="Toggle ASCII wave background">
+          <span id="bg-toggle-label">Wave</span>
+        </button>
+        <button id="logout-btn" class="icon-btn" title="Sign out">Logout</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Nodes -->
+      <section id="tab-nodes" class="panel active">
+        <div class="panel-head">
+          <div>
+            <h2>Nodes</h2>
+            <p class="muted">Local host, zero-touch SSH servers, and InstaBox sandboxes.</p>
+          </div>
+          <button id="add-node-btn" class="btn primary">+ Add Node</button>
+        </div>
+        <div id="nodes-summary" class="summary-row"></div>
+        <div id="nodes-grid" class="card-grid"></div>
+      </section>
+
+      <!-- Vault -->
+      <section id="tab-vault" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Vault</h2>
+            <p class="muted">AES-256-GCM encrypted secrets stored locally in SQLite.</p>
+          </div>
+          <button id="add-secret-btn" class="btn primary">+ Add Secret</button>
+        </div>
+        <div id="secrets-list" class="secrets-list"></div>
+
+        <details id="warden-card" class="glass collapsible-card">
+          <summary>
+            <div>
+              <h3>Vaultwarden Bidirectional Sync</h3>
+              <p class="muted small">Optional · disabled by default · local vault keeps working if offline.</p>
+            </div>
+            <span id="warden-badge" class="badge">disabled</span>
+          </summary>
+          <form id="warden-form" class="form-grid">
+            <label class="check-row full">
+              <input id="warden-enabled" type="checkbox" />
+              <span>Enable Vaultwarden sync</span>
+            </label>
+            <label>Server URL
+              <input id="warden-url" type="url" placeholder="https://vault.example.com" />
+            </label>
+            <label>Auth mode
+              <select id="warden-auth-mode">
+                <option value="client_credentials">client_credentials (client_id / client_secret)</option>
+                <option value="password">password (email / password)</option>
+              </select>
+            </label>
+            <label>Client ID
+              <input id="warden-client-id" type="text" placeholder="organization.api-key" />
+            </label>
+            <label>Email
+              <input id="warden-email" type="email" placeholder="bot@example.com" />
+            </label>
+            <label>Client secret / password
+              <input id="warden-secret" type="password" placeholder="leave blank to keep current" autocomplete="new-password" />
+            </label>
+            <label>Collection ID
+              <input id="warden-collection" type="text" placeholder="optional collection uuid" />
+            </label>
+            <label>Folder name
+              <input id="warden-folder" type="text" placeholder="hajimi-paw" />
+            </label>
+            <div class="form-actions full">
+              <button type="submit" class="btn primary">Save Sync Config</button>
+              <button type="button" id="warden-sync-btn" class="btn">Sync Now</button>
+            </div>
+            <div id="warden-report" class="report full muted small"></div>
+          </form>
+        </details>
+      </section>
+
+      <!-- Activity -->
+      <section id="tab-activity" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Activity</h2>
+            <p class="muted">Audit timeline and background jobs across all nodes.</p>
+          </div>
+          <button id="activity-refresh" class="btn">Refresh</button>
+        </div>
+        <div class="glass card">
+          <div class="card-head">
+            <h3>Running Jobs</h3>
+            <span class="badge" id="jobs-count">0</span>
+          </div>
+          <div class="table-wrap">
+            <table class="jobs-table">
+              <thead>
+                <tr><th>Job</th><th>Target</th><th>Command</th><th>Status</th><th>Exit</th><th></th></tr>
+              </thead>
+              <tbody id="jobs-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="glass card">
+          <div class="card-head filters">
+            <h3>Audit Timeline</h3>
+            <div class="filter-row">
+              <input id="filter-target" type="text" placeholder="Filter target (e.g. local)" />
+              <input id="filter-tool" type="text" placeholder="Filter tool (e.g. shell_exec)" />
+              <button id="filter-apply" class="btn small">Apply</button>
+              <button id="filter-clear" class="btn small ghost">Clear</button>
+            </div>
+          </div>
+          <div id="audit-list" class="timeline"></div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="tab-settings" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Settings</h2>
+            <p class="muted">Connection info, appearance and health.</p>
+          </div>
+          <button id="settings-refresh" class="btn">Refresh</button>
+        </div>
+        <div class="settings-grid">
+          <div class="glass card">
+            <div class="card-head"><h3>MCP Endpoint &amp; OAuth</h3></div>
+            <div id="settings-mcp" class="kv-list"></div>
+          </div>
+          <div class="glass card">
+            <div class="card-head"><h3>Appearance</h3></div>
+            <label class="check-row">
+              <input id="settings-wave-toggle" type="checkbox" checked />
+              <span>Dynamic ASCII wave background</span>
+            </label>
+            <p class="muted small">Slow monochrome field at ~10% opacity, pausing when the tab is hidden. Shifts emerald while jobs are active.</p>
+          </div>
+          <div class="glass card">
+            <div class="card-head"><h3>Health &amp; Version</h3></div>
+            <div id="settings-health" class="kv-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Right-side slide-over drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <span class="eyebrow" id="drawer-eyebrow">Node</span>
+        <h3 id="drawer-title">Details</h3>
+      </div>
+      <button id="drawer-close" class="icon-btn" aria-label="Close drawer">✕</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>
