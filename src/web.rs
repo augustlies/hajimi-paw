@@ -24,7 +24,7 @@ use subtle::ConstantTimeEq;
 use url::form_urlencoded;
 
 const SESSION_COOKIE: &str = "hp_session";
-const SESSION_TTL_SECS: u64 = 7 * 24 * 3600;
+const SESSION_TTL_SECS: u64 = 30 * 24 * 3600;
 
 #[derive(RustEmbed)]
 #[folder = "web/dist/"]
@@ -65,6 +65,7 @@ impl WebState {
     }
 }
 
+#[derive(Debug)]
 pub struct ApiError {
     status: StatusCode,
     message: String,
@@ -135,9 +136,12 @@ pub fn router(state: WebState) -> Router {
         .route("/api/auth/me", get(auth_me))
         .route("/api/health", get(api_health));
 
-    Router::new()
-        .merge(public)
+    let api = public
         .merge(protected)
+        .route_layer(middleware::from_fn(no_store));
+
+    Router::new()
+        .merge(api)
         .route("/assets/{*path}", get(asset))
         .route("/", get(index))
         .fallback(spa_fallback)
@@ -153,6 +157,7 @@ struct LoginBody {
 
 async fn login(
     State(st): State<WebState>,
+    headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Result<Response, ApiError> {
     let candidate: [u8; 32] = Sha256::digest(body.password.as_bytes()).into();
@@ -165,9 +170,7 @@ async fn login(
         .unwrap_or(0)
         + SESSION_TTL_SECS;
     let token = sign_session(&st.session_key, exp);
-    let cookie = format!(
-        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={SESSION_TTL_SECS}"
-    );
+    let cookie = session_cookie(&token, SESSION_TTL_SECS, exp, is_https(&st, &headers));
     let mut resp = Json(json!({"ok": true, "subject": "admin", "expires_at": exp})).into_response();
     if let Ok(v) = header::HeaderValue::from_str(&cookie) {
         resp.headers_mut().insert(header::SET_COOKIE, v);
@@ -175,13 +178,57 @@ async fn login(
     Ok(resp)
 }
 
-async fn logout() -> Response {
-    let cookie = format!("{SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+async fn logout(State(st): State<WebState>, headers: HeaderMap) -> Response {
+    let cookie = session_cookie("", 0, 0, is_https(&st, &headers));
     let mut resp = Json(json!({"ok": true})).into_response();
     if let Ok(v) = header::HeaderValue::from_str(&cookie) {
         resp.headers_mut().insert(header::SET_COOKIE, v);
     }
     resp
+}
+
+fn is_https(st: &WebState, headers: &HeaderMap) -> bool {
+    if st.public_url.starts_with("https://") {
+        return true;
+    }
+    headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().eq_ignore_ascii_case("https"))
+        .unwrap_or(false)
+}
+
+fn cookie_expires(unix: u64) -> String {
+    chrono::DateTime::<chrono::Utc>::from_timestamp(unix as i64, 0)
+        .unwrap_or_else(chrono::Utc::now)
+        .format("%a, %d %b %Y %H:%M:%S GMT")
+        .to_string()
+}
+
+fn session_cookie(token: &str, max_age: u64, exp: u64, secure: bool) -> String {
+    let mut cookie = format!(
+        "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}; Expires={}",
+        cookie_expires(exp)
+    );
+    if secure {
+        cookie.push_str("; Secure");
+    }
+    cookie
+}
+
+async fn no_store(req: Request, next: Next) -> Response {
+    let mut resp = next.run(req).await;
+    apply_no_store(resp.headers_mut());
+    resp
+}
+
+fn apply_no_store(headers: &mut HeaderMap) {
+    headers.insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-store, no-cache, must-revalidate"),
+    );
+    headers.insert(header::PRAGMA, header::HeaderValue::from_static("no-cache"));
 }
 
 async fn auth_me(State(st): State<WebState>, headers: HeaderMap) -> Json<Value> {
@@ -782,5 +829,101 @@ mod tests {
         assert_eq!(cookie_value(&headers, "hp_session").as_deref(), Some("abc.def"));
         let q = parse_query("target=ib%3Abox&tool=shell_exec");
         assert_eq!(q.len(), 2);
+    }
+
+    #[test]
+    fn session_cookie_attributes_and_secure_flag() {
+        let expires = 1_800_000_000u64;
+        let plain = session_cookie("tok", SESSION_TTL_SECS, expires, false);
+        assert!(plain.contains("HttpOnly"));
+        assert!(plain.contains("SameSite=Lax"));
+        assert!(plain.contains(&format!("Max-Age={SESSION_TTL_SECS}")));
+        assert!(plain.contains("Expires="));
+        assert!(!plain.contains("Secure"));
+
+        let secure = session_cookie("tok", SESSION_TTL_SECS, expires, true);
+        assert!(secure.ends_with("; Secure"));
+    }
+
+    async fn test_state(public_url: &str) -> WebState {
+        let dir = std::env::temp_dir().join(format!(
+            "hajimi-paw-web-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = Arc::new(Store::open(&dir.join("test.db")).unwrap());
+        let vault = Arc::new(Vault::new(store.clone(), [3u8; 32]));
+        let nodes = NodeManager::new(
+            store.clone(),
+            vault.clone(),
+            dir.clone(),
+            dir.to_string_lossy().to_string(),
+            "http://127.0.0.1:1".to_string(),
+        )
+        .await
+        .unwrap();
+        WebState::new(
+            nodes,
+            vault,
+            store,
+            public_url.to_string(),
+            "test".to_string(),
+            "secret-password",
+            b"test-session-secret",
+        )
+    }
+
+    #[tokio::test]
+    async fn login_sets_persistent_cookie_with_secure_on_https() {
+        let st = test_state("https://hub.example.com").await;
+        let resp = login(
+            State(st),
+            HeaderMap::new(),
+            Json(LoginBody {
+                password: "secret-password".to_string(),
+            }),
+        )
+        .await
+        .unwrap();
+        let cookie = resp
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(cookie.contains("HttpOnly"));
+        assert!(cookie.contains("SameSite=Lax"));
+        assert!(cookie.contains(&format!("Max-Age={SESSION_TTL_SECS}")));
+        assert!(cookie.contains("Expires="));
+        assert!(cookie.contains("; Secure"));
+    }
+
+    #[tokio::test]
+    async fn auth_me_includes_no_store_headers() {
+        let st = test_state("https://hub.example.com").await;
+        let app = router(st);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let _ = mcp_server_core::axum::serve(listener, app).await;
+        });
+        let resp = reqwest::get(format!("http://{addr}/api/auth/me"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers()
+                .get(header::CACHE_CONTROL)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "no-store, no-cache, must-revalidate"
+        );
+        assert_eq!(
+            resp.headers().get(header::PRAGMA).unwrap().to_str().unwrap(),
+            "no-cache"
+        );
+        server.abort();
     }
 }

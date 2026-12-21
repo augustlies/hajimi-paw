@@ -6,6 +6,8 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
+  const I18N = window.HP_I18N;
+  const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
 
   const state = {
     nodes: [],
@@ -23,7 +25,7 @@
   // ---------- API ----------
   async function api(path, opts = {}) {
     const headers = { ...(opts.headers || {}) };
-    const init = { ...opts, headers, credentials: 'same-origin' };
+    const init = { ...opts, headers, credentials: 'same-origin', cache: 'no-store' };
     if (init.body && typeof init.body !== 'string') {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(init.body);
@@ -36,7 +38,7 @@
     try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
     if (res.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/me') {
       showLogin();
-      throw new Error('Authentication required');
+      throw new Error(t('auth_required'));
     }
     if (!res.ok) {
       throw new Error((data && (data.error || data.message)) || `Request failed (${res.status})`);
@@ -147,6 +149,11 @@
 
   let wave = null;
 
+  function updateWaveLabel() {
+    const label = $('#bg-toggle-label');
+    if (label) label.textContent = state.waveEnabled ? t('wave_label') : t('static_label');
+  }
+
   function setWaveEnabled(enabled) {
     state.waveEnabled = !!enabled;
     localStorage.setItem('hp.wave', enabled ? 'on' : 'off');
@@ -154,7 +161,7 @@
     const topBtn = $('#bg-toggle');
     if (topBtn) {
       topBtn.classList.toggle('active', enabled);
-      $('#bg-toggle-label').textContent = enabled ? 'Wave' : 'Static';
+      updateWaveLabel();
     }
     const s = $('#settings-wave-toggle');
     if (s) s.checked = enabled;
@@ -208,7 +215,7 @@
       showApp();
       await loadAll();
     } catch (err) {
-      errorEl.textContent = err.message || 'Sign in failed';
+      errorEl.textContent = err.message || t('sign_in_failed');
     }
   });
 
@@ -250,13 +257,13 @@
       else counts.other++;
     });
     summary.innerHTML = `
-      <span class="summary-pill"><span class="dot online"></span>${counts.online} online</span>
-      <span class="summary-pill"><span class="dot paused"></span>${counts.paused} paused/offline</span>
-      <span class="summary-pill"><span class="dot suspended"></span>${counts.other} other</span>
-      <span class="summary-pill">${counts.total} total</span>`;
+      <span class="summary-pill"><span class="dot online"></span>${esc(t('online_count', { n: counts.online }))}</span>
+      <span class="summary-pill"><span class="dot paused"></span>${esc(t('paused_count', { n: counts.paused }))}</span>
+      <span class="summary-pill"><span class="dot suspended"></span>${esc(t('other_count', { n: counts.other }))}</span>
+      <span class="summary-pill">${esc(t('total_count', { n: counts.total }))}</span>`;
 
     if (!state.nodes.length) {
-      grid.innerHTML = '<div class="empty-state">No nodes yet. Add an SSH node or save an InstaBox token in the Vault.</div>';
+      grid.innerHTML = `<div class="empty-state">${esc(t('nodes_empty'))}</div>`;
       return;
     }
 
@@ -275,15 +282,15 @@
           </div>
           <span class="status"><span class="dot ${statusClass(node.status)}"></span>${esc(node.status)}</span>
         </div>
-        <div class="node-desc">${esc(node.description || 'No description')}</div>
+        <div class="node-desc">${esc(node.description || t('no_description'))}</div>
         <div class="node-meta">
           <span class="badge ${esc(profile)}">${esc(profile)}</span>
           ${tags}
         </div>
         <div class="node-card-footer">
           <span class="muted small mono">${esc(node.target)}</span>
-          <button class="btn small node-toggle" ${canToggle ? '' : 'disabled title="Local node is always enabled"'}>
-            ${node.enabled ? 'Pause' : 'Enable'}
+          <button class="btn small node-toggle" ${canToggle ? '' : `disabled title="${esc(t('local_node_title'))}"`}>
+            ${esc(node.enabled ? t('pause') : t('enable'))}
           </button>
         </div>`;
       card.addEventListener('click', (ev) => {
@@ -298,7 +305,7 @@
             await api(`/api/nodes/${encodeURIComponent(node.target)}`, {
               method: 'PATCH', body: { enabled: !node.enabled }
             });
-            toast(`${node.target} ${node.enabled ? 'paused' : 'enabled'}`, 'ok');
+            toast(t(node.enabled ? 'toast_node_paused' : 'toast_node_enabled', { target: node.target }), 'ok');
             await loadNodes();
           } catch (err) { toast(err.message, 'err'); }
         });
@@ -345,98 +352,98 @@
       .map((p) => `<option value="${p}" ${p === profile ? 'selected' : ''}>${p}</option>`).join('');
     const sshSection = isSsh ? `
       <div class="drawer-section">
-        <h4>SSH Connection</h4>
+        <h4>${esc(t('ssh_connection'))}</h4>
         <div class="info-grid">
-          <label>Host<input id="dr-host" type="text" value="${esc(cfg.host || '')}" /></label>
-          <label>Port<input id="dr-port" type="number" value="${esc(cfg.port || 22)}" /></label>
-          <label>User<input id="dr-user" type="text" value="${esc(cfg.user || 'root')}" /></label>
-          <label>Secret name<input id="dr-secret-name" list="dr-secret-list" type="text" value="${esc(cfg.secret_name || '')}" /></label>
+          <label>${esc(t('field_host'))}<input id="dr-host" type="text" value="${esc(cfg.host || '')}" /></label>
+          <label>${esc(t('field_port'))}<input id="dr-port" type="number" value="${esc(cfg.port || 22)}" /></label>
+          <label>${esc(t('field_user'))}<input id="dr-user" type="text" value="${esc(cfg.user || 'root')}" /></label>
+          <label>${esc(t('field_secret_name'))}<input id="dr-secret-name" list="dr-secret-list" type="text" value="${esc(cfg.secret_name || '')}" /></label>
         </div>
         <datalist id="dr-secret-list">${secretOptionsHtml(null)}</datalist>
-        <label>ProxyJump<input id="dr-proxy-jump" type="text" placeholder="user@bastion or none" value="${esc(cfg.proxy_jump || '')}" /></label>
-        <label>Default cwd<input id="dr-default-cwd" type="text" placeholder="/root" value="${esc(cfg.default_cwd || '')}" /></label>
+        <label>${esc(t('field_proxy_jump'))}<input id="dr-proxy-jump" type="text" placeholder="${esc(t('proxy_jump_placeholder'))}" value="${esc(cfg.proxy_jump || '')}" /></label>
+        <label>${esc(t('field_default_cwd'))}<input id="dr-default-cwd" type="text" placeholder="/root" value="${esc(cfg.default_cwd || '')}" /></label>
       </div>` : '';
     const ibSection = isIb ? `
       <div class="drawer-section">
-        <h4>InstaBox Sandbox</h4>
+        <h4>${esc(t('instabox_sandbox'))}</h4>
         <div class="info-grid">
-          <div><span class="kv-label">Machine ID</span><div class="mono small">${esc(cfg.machine_id || '—')}</div></div>
-          <div><span class="kv-label">Machine name</span><div class="mono small">${esc(cfg.machine_name || '—')}</div></div>
-          <div><span class="kv-label">Token secret</span><div class="mono small">${esc(cfg.secret_name || cfg.token_name || '—')}</div></div>
-          <div><span class="kv-label">Raw status</span><div class="mono small">${esc(cfg.raw_status || node.last_status || '—')}</div></div>
+          <div><span class="kv-label">${esc(t('machine_id'))}</span><div class="mono small">${esc(cfg.machine_id || '—')}</div></div>
+          <div><span class="kv-label">${esc(t('machine_name'))}</span><div class="mono small">${esc(cfg.machine_name || '—')}</div></div>
+          <div><span class="kv-label">${esc(t('token_secret'))}</span><div class="mono small">${esc(cfg.secret_name || cfg.token_name || '—')}</div></div>
+          <div><span class="kv-label">${esc(t('raw_status'))}</span><div class="mono small">${esc(cfg.raw_status || node.last_status || '—')}</div></div>
         </div>
         <div class="drawer-actions">
-          <button class="btn small ib-action" data-action="wake">Wake</button>
-          <button class="btn small ib-action" data-action="start">Start</button>
-          <button class="btn small ib-action" data-action="stop">Stop</button>
-          <button class="btn small ib-action" data-action="suspend">Suspend</button>
-          <button class="btn small ib-action" data-action="snapshot">Snapshot</button>
-          <button class="btn small ib-action" data-action="fork">Fork</button>
-          <button class="btn small danger ib-action" data-action="delete">Delete sandbox</button>
+          <button class="btn small ib-action" data-action="wake">${esc(t('action_wake'))}</button>
+          <button class="btn small ib-action" data-action="start">${esc(t('action_start'))}</button>
+          <button class="btn small ib-action" data-action="stop">${esc(t('action_stop'))}</button>
+          <button class="btn small ib-action" data-action="suspend">${esc(t('action_suspend'))}</button>
+          <button class="btn small ib-action" data-action="snapshot">${esc(t('action_snapshot'))}</button>
+          <button class="btn small ib-action" data-action="fork">${esc(t('action_fork'))}</button>
+          <button class="btn small danger ib-action" data-action="delete">${esc(t('action_delete_sandbox'))}</button>
         </div>
       </div>` : '';
     const html = `
       <div class="drawer-section">
-        <h4>Overview</h4>
+        <h4>${esc(t('overview'))}</h4>
         <div class="info-grid">
-          <div><span class="kv-label">Kind</span><div class="mono small">${esc(node.kind)}</div></div>
-          <div><span class="kv-label">Status</span><div><span class="status"><span class="dot ${statusClass(node.status)}"></span>${esc(node.status)}</span></div></div>
-          <div><span class="kv-label">Last status</span><div class="mono small">${esc(node.last_status || '—')}</div></div>
-          <div><span class="kv-label">Target</span><div class="mono small">${esc(node.target)}</div></div>
+          <div><span class="kv-label">${esc(t('field_kind'))}</span><div class="mono small">${esc(node.kind)}</div></div>
+          <div><span class="kv-label">${esc(t('field_status'))}</span><div><span class="status"><span class="dot ${statusClass(node.status)}"></span>${esc(node.status)}</span></div></div>
+          <div><span class="kv-label">${esc(t('field_last_status'))}</span><div class="mono small">${esc(node.last_status || '—')}</div></div>
+          <div><span class="kv-label">${esc(t('field_target'))}</span><div class="mono small">${esc(node.target)}</div></div>
         </div>
         <div class="drawer-actions">
-          <button id="dr-test" class="btn small">Test connection</button>
+          <button id="dr-test" class="btn small">${esc(t('test_connection'))}</button>
         </div>
       </div>
       ${sshSection}
       ${ibSection}
       <div class="drawer-section">
-        <h4>Profile &amp; Metadata</h4>
-        <label>Description<input id="dr-description" type="text" value="${esc(node.description || '')}" /></label>
-        <label>Tags (comma separated)<input id="dr-tags" type="text" value="${esc((node.tags || []).join(', '))}" /></label>
+        <h4>${esc(t('profile_metadata'))}</h4>
+        <label>${esc(t('field_description'))}<input id="dr-description" type="text" value="${esc(node.description || '')}" /></label>
+        <label>${esc(t('field_tags'))}<input id="dr-tags" type="text" value="${esc((node.tags || []).join(', '))}" /></label>
         <div class="info-grid">
-          <label>Safety profile<select id="dr-safety">${profileOptions}</select></label>
+          <label>${esc(t('field_safety_profile'))}<select id="dr-safety">${profileOptions}</select></label>
           <label class="check-row" style="align-self:end;padding-bottom:8px">
             <input id="dr-enabled" type="checkbox" ${node.enabled ? 'checked' : ''} ${isLocal ? 'disabled' : ''} />
-            <span>Enabled</span>
+            <span>${esc(t('enabled'))}</span>
           </label>
         </div>
-        <label>Allowed paths (one per line or comma separated; empty = unrestricted)
+        <label>${esc(t('field_allowed_paths'))}
           <textarea id="dr-allowed-paths" placeholder="/srv/app&#10;/var/log">${esc((node.allowed_paths || []).join('\n'))}</textarea>
         </label>
         <div class="drawer-actions">
-          <button id="dr-save" class="btn primary">Save changes</button>
+          <button id="dr-save" class="btn primary">${esc(t('save_changes'))}</button>
         </div>
       </div>
-      ${isLocal ? '' : '<div class="drawer-actions"><button id="dr-delete" class="btn danger">Delete node</button></div>'}`;
-    openDrawer(`${node.kind} node`, node.target, html);
+      ${isLocal ? '' : `<div class="drawer-actions"><button id="dr-delete" class="btn danger">${esc(t('delete_node'))}</button></div>`}`;
+    openDrawer(t('node_kind_eyebrow', { kind: node.kind }), node.target, html);
 
     $('#dr-test').addEventListener('click', async () => {
       try {
-        toast(`Testing ${node.target}…`);
+        toast(t('testing_target', { target: node.target }));
         const res = await api(`/api/nodes/${encodeURIComponent(node.target)}/test`, { method: 'POST' });
-        if (res.ok) toast(`${node.target}: ${res.message || 'connected'}`, 'ok');
-        else toast(`${node.target}: ${res.error || 'connection failed'}`, 'err');
+        if (res.ok) toast(`${node.target}: ${res.message || t('connected')}`, 'ok');
+        else toast(`${node.target}: ${res.error || t('connection_failed')}`, 'err');
         await loadNodes();
       } catch (err) { toast(err.message, 'err'); }
     });
 
     $$('.ib-action').forEach((btn) => btn.addEventListener('click', async () => {
       const action = btn.dataset.action;
-      if (action === 'delete' && !confirm(`Delete InstaBox sandbox "${node.target}"?`)) return;
+      if (action === 'delete' && !confirm(t('confirm_delete_sandbox', { target: node.target }))) return;
       const body = { action };
       if (action === 'snapshot') {
-        const name = prompt('Snapshot name (optional):');
+        const name = prompt(t('prompt_snapshot_name'));
         if (name && name.trim()) body.snapshot_name = name.trim();
       }
       if (action === 'fork') {
-        const name = prompt('Forked machine name (optional):');
+        const name = prompt(t('prompt_fork_name'));
         if (name && name.trim()) body.name = name.trim();
       }
       try {
         toast(`${action} ${node.target}…`);
         await api(`/api/nodes/${encodeURIComponent(node.target)}/action`, { method: 'POST', body });
-        toast(`${action} requested`, 'ok');
+        toast(t('toast_action_requested', { action }), 'ok');
         await loadNodes();
         const refreshed = state.nodes.find((n) => n.target === node.target);
         if (refreshed) openNodeDrawer(refreshed);
@@ -463,7 +470,7 @@
       }
       try {
         await api(`/api/nodes/${encodeURIComponent(node.target)}`, { method: 'PATCH', body: payload });
-        toast('Node updated', 'ok');
+        toast(t('node_updated'), 'ok');
         await loadNodes();
         const refreshed = state.nodes.find((n) => n.target === node.target);
         if (refreshed) openNodeDrawer(refreshed);
@@ -473,10 +480,10 @@
     const del = $('#dr-delete');
     if (del) {
       del.addEventListener('click', async () => {
-        if (!confirm(`Delete node "${node.target}"? This removes its Hub configuration (not the remote server).`)) return;
+        if (!confirm(t('confirm_delete_node', { target: node.target }))) return;
         try {
           await api(`/api/nodes/${encodeURIComponent(node.target)}`, { method: 'DELETE' });
-          toast('Node removed', 'ok');
+          toast(t('node_removed'), 'ok');
           closeDrawer();
           await loadNodes();
         } catch (err) { toast(err.message, 'err'); }
@@ -488,28 +495,28 @@
     const html = `
       <form id="add-node-form" class="stack">
         <div class="drawer-section">
-          <h4>SSH Node</h4>
-          <label>Target (optional; default ssh:user@host)
+          <h4>${esc(t('ssh_node'))}</h4>
+          <label>${esc(t('field_target_optional'))}
             <input id="an-target" type="text" placeholder="vps-1" />
           </label>
           <div class="info-grid">
-            <label>Host *<input id="an-host" type="text" placeholder="203.0.113.5" required /></label>
-            <label>Port<input id="an-port" type="number" value="22" /></label>
-            <label>User<input id="an-user" type="text" value="root" /></label>
-            <label>Secret name *
+            <label>${esc(t('field_host_required'))}<input id="an-host" type="text" placeholder="203.0.113.5" required /></label>
+            <label>${esc(t('field_port'))}<input id="an-port" type="number" value="22" /></label>
+            <label>${esc(t('field_user'))}<input id="an-user" type="text" value="root" /></label>
+            <label>${esc(t('field_secret_name_required'))}
               <input id="an-secret" list="an-secret-list" type="text" placeholder="vps-key" required />
             </label>
           </div>
           <datalist id="an-secret-list">${secretOptionsHtml(['ssh_key', 'ssh_password', 'generic'])}</datalist>
-          <label>ProxyJump (optional)<input id="an-proxy" type="text" placeholder="user@bastion:22" /></label>
-          <label>Default cwd (optional)<input id="an-cwd" type="text" placeholder="/root" /></label>
+          <label>${esc(t('field_proxy_jump_optional'))}<input id="an-proxy" type="text" placeholder="user@bastion:22" /></label>
+          <label>${esc(t('field_default_cwd_optional'))}<input id="an-cwd" type="text" placeholder="/root" /></label>
         </div>
         <div class="drawer-section">
-          <h4>Profile &amp; Metadata</h4>
-          <label>Description<input id="an-desc" type="text" placeholder="Production VPS" /></label>
-          <label>Tags (comma separated)<input id="an-tags" type="text" placeholder="prod, web" /></label>
+          <h4>${esc(t('profile_metadata'))}</h4>
+          <label>${esc(t('field_description'))}<input id="an-desc" type="text" placeholder="Production VPS" /></label>
+          <label>${esc(t('field_tags'))}<input id="an-tags" type="text" placeholder="prod, web" /></label>
           <div class="info-grid">
-            <label>Safety profile
+            <label>${esc(t('field_safety_profile'))}
               <select id="an-safety">
                 <option value="guarded">guarded</option>
                 <option value="readonly">readonly</option>
@@ -517,20 +524,20 @@
               </select>
             </label>
             <label class="check-row" style="align-self:end;padding-bottom:8px">
-              <input id="an-enabled" type="checkbox" checked /><span>Enabled</span>
+              <input id="an-enabled" type="checkbox" checked /><span>${esc(t('enabled'))}</span>
             </label>
           </div>
-          <label>Allowed paths (empty = unrestricted)
+          <label>${esc(t('field_allowed_paths_short'))}
             <textarea id="an-paths" placeholder="/srv/app&#10;/var/log"></textarea>
           </label>
-          <p class="muted small">Secrets are referenced by name from the encrypted Vault; raw private keys are never accepted here.</p>
+          <p class="muted small">${esc(t('add_node_note'))}</p>
         </div>
         <div class="drawer-actions">
-          <button type="submit" class="btn primary">Add SSH Node</button>
-          <button type="button" id="an-cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">${esc(t('add_ssh_node'))}</button>
+          <button type="button" id="an-cancel" class="btn ghost">${esc(t('cancel'))}</button>
         </div>
       </form>`;
-    openDrawer('new node', 'Add Node', html);
+    openDrawer(t('eyebrow_new_node'), t('add_node'), html);
     $('#an-cancel').addEventListener('click', closeDrawer);
     $('#add-node-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -551,7 +558,7 @@
       };
       try {
         await api('/api/nodes', { method: 'POST', body: payload });
-        toast('SSH node added', 'ok');
+        toast(t('toast_ssh_node_added'), 'ok');
         closeDrawer();
         await loadNodes();
       } catch (err) { toast(err.message, 'err'); }
@@ -573,7 +580,7 @@
   function renderSecrets() {
     const list = $('#secrets-list');
     if (!state.secrets.length) {
-      list.innerHTML = '<div class="empty-state glass" style="padding:28px;grid-column:1/-1">No secrets stored yet. Add an SSH key, password, or InstaBox token.</div>';
+      list.innerHTML = `<div class="empty-state glass" style="padding:28px;grid-column:1/-1">${esc(t('secrets_empty'))}</div>`;
       return;
     }
     list.innerHTML = '';
@@ -581,8 +588,8 @@
       const card = document.createElement('div');
       card.className = 'secret-card glass';
       const sync = secret.sync_status === 'synced'
-        ? '<span class="badge synced">synced</span>'
-        : '<span class="badge local">local</span>';
+        ? `<span class="badge synced">${esc(t('synced'))}</span>`
+        : `<span class="badge local">${esc(t('local'))}</span>`;
       card.innerHTML = `
         <div class="secret-top">
           <div>
@@ -594,13 +601,13 @@
         <div class="secret-preview">${esc(secret.masked_preview || '••••••••')}</div>
         <div class="secret-foot">
           <span class="muted small mono">${esc((secret.updated_at || '').slice(0, 19).replace('T', ' ') || '—')}</span>
-          <button class="btn small danger secret-delete">Delete</button>
+          <button class="btn small danger secret-delete">${esc(t('delete'))}</button>
         </div>`;
       card.querySelector('.secret-delete').addEventListener('click', async () => {
-        if (!confirm(`Delete secret "${secret.name}"? This cannot be undone.`)) return;
+        if (!confirm(t('confirm_delete_secret', { name: secret.name }))) return;
         try {
           await api(`/api/vault/${encodeURIComponent(secret.id)}`, { method: 'DELETE' });
-          toast('Secret deleted', 'ok');
+          toast(t('toast_secret_deleted'), 'ok');
           await loadVault();
         } catch (err) { toast(err.message, 'err'); }
       });
@@ -611,7 +618,7 @@
   function renderWarden() {
     const w = state.warden || { enabled: false, auth_mode: 'client_credentials' };
     const badge = $('#warden-badge');
-    badge.textContent = w.enabled ? 'enabled' : 'disabled';
+    badge.textContent = w.enabled ? t('status_enabled') : t('status_disabled');
     badge.className = `badge ${w.enabled ? 'synced' : ''}`;
     $('#warden-enabled').checked = !!w.enabled;
     $('#warden-url').value = w.server_url || '';
@@ -621,34 +628,36 @@
     $('#warden-collection').value = w.collection_id || '';
     $('#warden-folder').value = w.folder_name || '';
     $('#warden-secret').value = '';
-    $('#warden-secret').placeholder = w.has_secret ? 'secret saved · leave blank to keep' : 'enter client_secret / password';
+    $('#warden-secret').placeholder = w.has_secret
+      ? t('warden_secret_saved_placeholder')
+      : t('warden_secret_enter_placeholder');
   }
 
   function openAddSecretDrawer() {
     const html = `
       <form id="add-secret-form" class="stack">
         <div class="drawer-section">
-          <h4>New Encrypted Secret</h4>
-          <label>Name *<input id="as-name" type="text" placeholder="vps-prod-key" required /></label>
-          <label>Kind
+          <h4>${esc(t('new_secret'))}</h4>
+          <label>${esc(t('field_secret_name'))} *<input id="as-name" type="text" placeholder="vps-prod-key" required /></label>
+          <label>${esc(t('field_kind'))}
             <select id="as-kind">
-              <option value="ssh_key">ssh_key — private key material</option>
-              <option value="ssh_password">ssh_password — SSH login password</option>
-              <option value="instabox_token">instabox_token — InstaBox API token</option>
-              <option value="generic">generic — other credential</option>
+              <option value="ssh_key">${esc(t('kind_ssh_key'))}</option>
+              <option value="ssh_password">${esc(t('kind_ssh_password'))}</option>
+              <option value="instabox_token">${esc(t('kind_instabox_token'))}</option>
+              <option value="generic">${esc(t('kind_generic'))}</option>
             </select>
           </label>
-          <label>Secret value *
-            <textarea id="as-value" placeholder="Paste secret value; encrypted at rest with AES-256-GCM" required></textarea>
+          <label>${esc(t('secret_value'))}
+            <textarea id="as-value" placeholder="${esc(t('secret_value_placeholder'))}" required></textarea>
           </label>
-          <p class="muted small">Secrets are never displayed again in plaintext. Only masked previews are available in the UI and audit log.</p>
+          <p class="muted small">${esc(t('secret_note'))}</p>
         </div>
         <div class="drawer-actions">
-          <button type="submit" class="btn primary">Save Secret</button>
-          <button type="button" id="as-cancel" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">${esc(t('save_secret'))}</button>
+          <button type="button" id="as-cancel" class="btn ghost">${esc(t('cancel'))}</button>
         </div>
       </form>`;
-    openDrawer('vault', 'Add Secret', html);
+    openDrawer(t('drawer_eyebrow_vault'), t('add_secret'), html);
     $('#as-cancel').addEventListener('click', closeDrawer);
     $('#add-secret-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -661,7 +670,7 @@
             secret: $('#as-value').value
           }
         });
-        toast('Secret encrypted and saved', 'ok');
+        toast(t('toast_secret_saved'), 'ok');
         closeDrawer();
         await loadVault();
       } catch (err) { toast(err.message, 'err'); }
@@ -691,20 +700,20 @@
       const res = await api('/api/vault/warden/config', { method: 'POST', body: payload });
       state.warden = res.config;
       renderWarden();
-      toast('Vaultwarden configuration saved', 'ok');
+      toast(t('toast_warden_saved'), 'ok');
     } catch (err) { toast(err.message, 'err'); }
   });
 
   $('#warden-sync-btn').addEventListener('click', async () => {
     const reportEl = $('#warden-report');
-    reportEl.textContent = 'Syncing…';
+    reportEl.textContent = t('syncing');
     try {
       const res = await api('/api/vault/warden/sync', { method: 'POST' });
       const r = res.report || {};
-      reportEl.textContent = `pulled: ${r.pulled ?? 0} · pushed: ${r.pushed ?? 0} · skipped: ${r.skipped ?? 0}` +
-        ((r.errors && r.errors.length) ? `\nerrors:\n${r.errors.join('\n')}` : '') +
-        ((r.warnings && r.warnings.length) ? `\nwarnings:\n${r.warnings.join('\n')}` : '');
-      toast(res.ok ? 'Vaultwarden sync complete' : 'Sync completed with errors', res.ok ? 'ok' : 'err');
+      reportEl.textContent = `${t('report_pulled')}: ${r.pulled ?? 0} · ${t('report_pushed')}: ${r.pushed ?? 0} · ${t('report_skipped')}: ${r.skipped ?? 0}` +
+        ((r.errors && r.errors.length) ? `\n${t('report_errors')}:\n${r.errors.join('\n')}` : '') +
+        ((r.warnings && r.warnings.length) ? `\n${t('report_warnings')}:\n${r.warnings.join('\n')}` : '');
+      toast(res.ok ? t('toast_sync_complete') : t('toast_sync_errors'), res.ok ? 'ok' : 'err');
       await loadVault();
     } catch (err) {
       reportEl.textContent = err.message;
@@ -756,7 +765,7 @@
     });
     $('#jobs-count').textContent = String(jobs.length);
     if (!jobs.length) {
-      body.innerHTML = '<tr><td colspan="6"><div class="empty-state">No background jobs yet.</div></td></tr>';
+      body.innerHTML = `<tr><td colspan="6"><div class="empty-state">${esc(t('jobs_empty'))}</div></td></tr>`;
       return;
     }
     body.innerHTML = '';
@@ -769,7 +778,7 @@
         <td class="cmd" title="${esc(job.command || '')}">${esc(job.command || '—')}</td>
         <td><span class="status"><span class="dot ${esc(status)}"></span>${esc(status)}</span></td>
         <td class="mono">${job.exit_code ?? '—'}</td>
-        <td>${status === 'running' ? '<button class="btn small danger kill-job">Kill</button>' : ''}</td>`;
+        <td>${status === 'running' ? `<button class="btn small danger kill-job">${esc(t('kill_job_btn'))}</button>` : ''}</td>`;
       const kill = tr.querySelector('.kill-job');
       if (kill) {
         kill.addEventListener('click', async () => {
@@ -778,7 +787,7 @@
             await api(`/api/jobs/${encodeURIComponent(job.id || job.job_id)}/kill`, {
               method: 'POST', body: { target: job.target || 'local' }
             });
-            toast('Job killed', 'ok');
+            toast(t('toast_job_killed'), 'ok');
             await loadActivity();
           } catch (err) {
             kill.disabled = false;
@@ -793,7 +802,7 @@
   function renderAudit() {
     const list = $('#audit-list');
     if (!state.logs.length) {
-      list.innerHTML = '<div class="empty-state">No audit entries match this filter.</div>';
+      list.innerHTML = `<div class="empty-state">${esc(t('audit_empty'))}</div>`;
       return;
     }
     list.innerHTML = '';
@@ -813,15 +822,15 @@
         <div class="timeline-time">${esc(time || '—')}</div>
         <div>
           <div class="timeline-head">
-            <span class="tool-chip">${esc(log.tool || 'unknown')}</span>
+            <span class="tool-chip">${esc(log.tool || t('unknown'))}</span>
             ${log.target ? `<span class="tag">${esc(log.target)}</span>` : ''}
-            <span class="badge">${esc(log.caller_subject || 'unknown')}</span>
+            <span class="badge">${esc(log.caller_subject || t('unknown'))}</span>
             <span class="badge">${esc(log.duration_ms ?? 0)} ms</span>
-            ${failed ? '<span class="badge" style="color:#fda4af;border-color:rgba(244,63,94,.4)">error</span>' : ''}
+            ${failed ? `<span class="badge" style="color:#fda4af;border-color:rgba(244,63,94,.4)">${esc(t('error_label'))}</span>` : ''}
           </div>
           ${summaryLine ? `<div class="mono small muted" style="margin-bottom:5px">${esc(summaryLine)}</div>` : ''}
           <details class="timeline-details">
-            <summary>summary / result</summary>
+            <summary>${esc(t('summary_result'))}</summary>
             <pre>${esc(summary + '\n' + result)}</pre>
           </details>
         </div>`;
@@ -853,7 +862,7 @@
         <span class="kv-label">${esc(label)}</span>
         <div class="kv-value-row">
           <div class="kv-value">${esc(value)}</div>
-          ${copyable ? `<button class="btn small copy-btn" data-copy="${esc(value)}">Copy</button>` : ''}
+          ${copyable ? `<button class="btn small copy-btn" data-copy="${esc(value)}">${esc(t('copy'))}</button>` : ''}
         </div>
       </div>`;
   }
@@ -863,30 +872,30 @@
     if (!s) return;
     const oauth = s.oauth || {};
     $('#settings-mcp').innerHTML = [
-      kvRow('MCP Endpoint URL', s.mcp_url || ''),
-      kvRow('OAuth Issuer', oauth.issuer || s.public_url || ''),
-      kvRow('OAuth Resource', oauth.resource || s.mcp_url || ''),
-      kvRow('Scopes', (oauth.scopes || []).join(', '), false),
-      kvRow('Protected Resource Metadata', oauth.protected_resource_metadata || '', true)
+      kvRow(t('mcp_endpoint_url'), s.mcp_url || ''),
+      kvRow(t('oauth_issuer'), oauth.issuer || s.public_url || ''),
+      kvRow(t('oauth_resource'), oauth.resource || s.mcp_url || ''),
+      kvRow(t('scopes'), (oauth.scopes || []).join(', '), false),
+      kvRow(t('protected_resource_metadata'), oauth.protected_resource_metadata || '', true)
     ].join('');
     $('#settings-health').innerHTML = [
-      kvRow('Service', `${s.name || 'hajimi-paw'} v${s.version || '2.0.0'}`, false),
-      kvRow('Health', (s.health && s.health.ok) ? 'healthy' : 'unknown', false),
-      kvRow('State Directory', s.state_dir || '', false),
-      kvRow('InstaBox API Base', s.instabox_api_base || '', false),
-      kvRow('Vaultwarden Sync', (s.vault_warden && s.vault_warden.enabled) ? 'enabled' : 'disabled', false)
+      kvRow(t('service'), `${s.name || 'hajimi-paw'} v${s.version || '2.0.0'}`, false),
+      kvRow(t('health'), (s.health && s.health.ok) ? t('healthy') : t('unknown'), false),
+      kvRow(t('state_directory'), s.state_dir || '', false),
+      kvRow(t('instabox_api_base'), s.instabox_api_base || '', false),
+      kvRow(t('vaultwarden_sync'), (s.vault_warden && s.vault_warden.enabled) ? t('status_enabled') : t('status_disabled'), false)
     ].join('');
     $$('.copy-btn', $('#tab-settings')).forEach((btn) => {
       btn.addEventListener('click', async () => {
         const text = btn.dataset.copy || '';
         try {
           await navigator.clipboard.writeText(text);
-          toast('Copied to clipboard', 'ok');
+          toast(t('copied'), 'ok');
         } catch {
           const ta = document.createElement('textarea');
           ta.value = text; document.body.appendChild(ta); ta.select();
-          try { document.execCommand('copy'); toast('Copied to clipboard', 'ok'); }
-          catch { toast('Copy failed — select manually', 'err'); }
+          try { document.execCommand('copy'); toast(t('copied'), 'ok'); }
+          catch { toast(t('copy_failed'), 'err'); }
           ta.remove();
         }
       });
@@ -911,8 +920,32 @@
     else refreshJobsQuiet();
   }, 5000);
 
+  // ---------- Language ----------
+  function refreshLanguageViews() {
+    updateWaveLabel();
+    renderNodes();
+    renderSecrets();
+    renderWarden();
+    renderJobs();
+    renderAudit();
+    renderSettings();
+  }
+
+  function bindLanguage() {
+    if (!I18N) return;
+    I18N.applyDom();
+    $$('[data-lang-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => I18N.toggleLang());
+    });
+    window.addEventListener('hp:langchange', () => {
+      I18N.applyDom();
+      refreshLanguageViews();
+    });
+  }
+
   // ---------- Boot ----------
   function boot() {
+    bindLanguage();
     wave = new WaveField($('#wave-canvas'));
     setWaveEnabled(state.waveEnabled);
     wave.start();

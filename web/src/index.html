@@ -26,16 +26,20 @@
         </svg>
         <div>
           <h1>hajimi-paw</h1>
-          <p class="muted">Multi-Node Operations Hub · v2.0</p>
+          <p class="muted" data-i18n="login_subtitle">Multi-Node Operations Hub · v2.0</p>
         </div>
+        <button type="button" class="lang-toggle" data-lang-toggle data-i18n-title="switch_language" data-i18n-aria-label="switch_language" title="Switch language" aria-label="Switch language">
+          <span class="lang-opt active" data-lang-option="zh">中</span><span class="lang-sep">/</span><span class="lang-opt" data-lang-option="en">EN</span>
+        </button>
       </div>
       <form id="login-form" class="stack">
-        <label for="login-password">Admin password</label>
-        <input id="login-password" type="password" autocomplete="current-password" placeholder="OAUTH_ADMIN_PASSWORD" required />
-        <button type="submit" class="btn primary">Sign in</button>
+        <input type="text" name="username" value="admin" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" />
+        <label for="login-password" data-i18n="admin_password">Admin password</label>
+        <input id="login-password" type="password" autocomplete="current-password" placeholder="OAUTH_ADMIN_PASSWORD" data-i18n-placeholder="admin_password_placeholder" required />
+        <button type="submit" class="btn primary" data-i18n="sign_in">Sign in</button>
         <p id="login-error" class="error-text"></p>
       </form>
-      <p class="muted small">Session cookie is HttpOnly and SameSite=Lax.</p>
+      <p class="muted small" data-i18n="session_cookie_note">Session cookie is HttpOnly and SameSite=Lax.</p>
     </div>
   </section>
 
@@ -56,17 +60,20 @@
           <span class="brand-version">v2.0</span>
         </div>
       </div>
-      <nav class="tabs" aria-label="Main navigation">
-        <button class="tab active" data-tab="nodes">Nodes</button>
-        <button class="tab" data-tab="vault">Vault</button>
-        <button class="tab" data-tab="activity">Activity</button>
-        <button class="tab" data-tab="settings">Settings</button>
+      <nav class="tabs" aria-label="Main navigation" data-i18n-aria-label="nav_main">
+        <button class="tab active" data-tab="nodes" data-i18n="tab_nodes">Nodes</button>
+        <button class="tab" data-tab="vault" data-i18n="tab_vault">Vault</button>
+        <button class="tab" data-tab="activity" data-i18n="tab_activity">Activity</button>
+        <button class="tab" data-tab="settings" data-i18n="tab_settings">Settings</button>
       </nav>
       <div class="top-actions">
-        <button id="bg-toggle" class="icon-btn" title="Toggle ASCII wave background" aria-label="Toggle ASCII wave background">
-          <span id="bg-toggle-label">Wave</span>
+        <button type="button" class="lang-toggle" data-lang-toggle data-i18n-title="switch_language" data-i18n-aria-label="switch_language" title="Switch language" aria-label="Switch language">
+          <span class="lang-opt active" data-lang-option="zh">中</span><span class="lang-sep">/</span><span class="lang-opt" data-lang-option="en">EN</span>
         </button>
-        <button id="logout-btn" class="icon-btn" title="Sign out">Logout</button>
+        <button id="bg-toggle" class="icon-btn" data-i18n-title="wave_toggle_title" data-i18n-aria-label="wave_toggle_title" title="Toggle ASCII wave background" aria-label="Toggle ASCII wave background">
+          <span id="bg-toggle-label" data-i18n="wave_label">Wave</span>
+        </button>
+        <button id="logout-btn" class="icon-btn" data-i18n="logout" title="Sign out">Logout</button>
       </div>
     </header>
 
@@ -75,10 +82,10 @@
       <section id="tab-nodes" class="panel active">
         <div class="panel-head">
           <div>
-            <h2>Nodes</h2>
-            <p class="muted">Local host, zero-touch SSH servers, and InstaBox sandboxes.</p>
+            <h2 data-i18n="nodes_title">Nodes</h2>
+            <p class="muted" data-i18n="nodes_desc">Local host, zero-touch SSH servers, and InstaBox sandboxes.</p>
           </div>
-          <button id="add-node-btn" class="btn primary">+ Add Node</button>
+          <button id="add-node-btn" class="btn primary" data-i18n="add_node">+ Add Node</button>
         </div>
         <div id="nodes-summary" class="summary-row"></div>
         <div id="nodes-grid" class="card-grid"></div>
@@ -88,53 +95,53 @@
       <section id="tab-vault" class="panel">
         <div class="panel-head">
           <div>
-            <h2>Vault</h2>
-            <p class="muted">AES-256-GCM encrypted secrets stored locally in SQLite.</p>
+            <h2 data-i18n="vault_title">Vault</h2>
+            <p class="muted" data-i18n="vault_desc">AES-256-GCM encrypted secrets stored locally in SQLite.</p>
           </div>
-          <button id="add-secret-btn" class="btn primary">+ Add Secret</button>
+          <button id="add-secret-btn" class="btn primary" data-i18n="add_secret">+ Add Secret</button>
         </div>
         <div id="secrets-list" class="secrets-list"></div>
 
         <details id="warden-card" class="glass collapsible-card">
           <summary>
             <div>
-              <h3>Vaultwarden Bidirectional Sync</h3>
-              <p class="muted small">Optional · disabled by default · local vault keeps working if offline.</p>
+              <h3 data-i18n="warden_title">Vaultwarden Bidirectional Sync</h3>
+              <p class="muted small" data-i18n="warden_desc">Optional · disabled by default · local vault keeps working if offline.</p>
             </div>
-            <span id="warden-badge" class="badge">disabled</span>
+            <span id="warden-badge" class="badge" data-i18n="status_disabled">disabled</span>
           </summary>
           <form id="warden-form" class="form-grid">
             <label class="check-row full">
               <input id="warden-enabled" type="checkbox" />
-              <span>Enable Vaultwarden sync</span>
+              <span data-i18n="warden_enable">Enable Vaultwarden sync</span>
             </label>
-            <label>Server URL
+            <label><span data-i18n="warden_server_url">Server URL</span>
               <input id="warden-url" type="url" placeholder="https://vault.example.com" />
             </label>
-            <label>Auth mode
+            <label><span data-i18n="warden_auth_mode">Auth mode</span>
               <select id="warden-auth-mode">
-                <option value="client_credentials">client_credentials (client_id / client_secret)</option>
-                <option value="password">password (email / password)</option>
+                <option value="client_credentials" data-i18n="warden_auth_client_credentials">client_credentials (client_id / client_secret)</option>
+                <option value="password" data-i18n="warden_auth_password">password (email / password)</option>
               </select>
             </label>
-            <label>Client ID
+            <label><span data-i18n="warden_client_id">Client ID</span>
               <input id="warden-client-id" type="text" placeholder="organization.api-key" />
             </label>
-            <label>Email
+            <label><span data-i18n="warden_email">Email</span>
               <input id="warden-email" type="email" placeholder="bot@example.com" />
             </label>
-            <label>Client secret / password
-              <input id="warden-secret" type="password" placeholder="leave blank to keep current" autocomplete="new-password" />
+            <label><span data-i18n="warden_secret">Client secret / password</span>
+              <input id="warden-secret" type="password" placeholder="leave blank to keep current" data-i18n-placeholder="warden_secret_placeholder" autocomplete="new-password" />
             </label>
-            <label>Collection ID
-              <input id="warden-collection" type="text" placeholder="optional collection uuid" />
+            <label><span data-i18n="warden_collection">Collection ID</span>
+              <input id="warden-collection" type="text" placeholder="optional collection uuid" data-i18n-placeholder="warden_collection_placeholder" />
             </label>
-            <label>Folder name
+            <label><span data-i18n="warden_folder">Folder name</span>
               <input id="warden-folder" type="text" placeholder="hajimi-paw" />
             </label>
             <div class="form-actions full">
-              <button type="submit" class="btn primary">Save Sync Config</button>
-              <button type="button" id="warden-sync-btn" class="btn">Sync Now</button>
+              <button type="submit" class="btn primary" data-i18n="warden_save">Save Sync Config</button>
+              <button type="button" id="warden-sync-btn" class="btn" data-i18n="warden_sync_now">Sync Now</button>
             </div>
             <div id="warden-report" class="report full muted small"></div>
           </form>
@@ -145,20 +152,20 @@
       <section id="tab-activity" class="panel">
         <div class="panel-head">
           <div>
-            <h2>Activity</h2>
-            <p class="muted">Audit timeline and background jobs across all nodes.</p>
+            <h2 data-i18n="activity_title">Activity</h2>
+            <p class="muted" data-i18n="activity_desc">Audit timeline and background jobs across all nodes.</p>
           </div>
-          <button id="activity-refresh" class="btn">Refresh</button>
+          <button id="activity-refresh" class="btn" data-i18n="refresh">Refresh</button>
         </div>
         <div class="glass card">
           <div class="card-head">
-            <h3>Running Jobs</h3>
+            <h3 data-i18n="running_jobs">Running Jobs</h3>
             <span class="badge" id="jobs-count">0</span>
           </div>
           <div class="table-wrap">
             <table class="jobs-table">
               <thead>
-                <tr><th>Job</th><th>Target</th><th>Command</th><th>Status</th><th>Exit</th><th></th></tr>
+                <tr><th data-i18n="col_job">Job</th><th data-i18n="col_target">Target</th><th data-i18n="col_command">Command</th><th data-i18n="col_status">Status</th><th data-i18n="col_exit">Exit</th><th></th></tr>
               </thead>
               <tbody id="jobs-body"></tbody>
             </table>
@@ -166,12 +173,12 @@
         </div>
         <div class="glass card">
           <div class="card-head filters">
-            <h3>Audit Timeline</h3>
+            <h3 data-i18n="audit_timeline">Audit Timeline</h3>
             <div class="filter-row">
-              <input id="filter-target" type="text" placeholder="Filter target (e.g. local)" />
-              <input id="filter-tool" type="text" placeholder="Filter tool (e.g. shell_exec)" />
-              <button id="filter-apply" class="btn small">Apply</button>
-              <button id="filter-clear" class="btn small ghost">Clear</button>
+              <input id="filter-target" type="text" placeholder="Filter target (e.g. local)" data-i18n-placeholder="filter_target_placeholder" />
+              <input id="filter-tool" type="text" placeholder="Filter tool (e.g. shell_exec)" data-i18n-placeholder="filter_tool_placeholder" />
+              <button id="filter-apply" class="btn small" data-i18n="apply">Apply</button>
+              <button id="filter-clear" class="btn small ghost" data-i18n="clear">Clear</button>
             </div>
           </div>
           <div id="audit-list" class="timeline"></div>
@@ -182,26 +189,26 @@
       <section id="tab-settings" class="panel">
         <div class="panel-head">
           <div>
-            <h2>Settings</h2>
-            <p class="muted">Connection info, appearance and health.</p>
+            <h2 data-i18n="settings_title">Settings</h2>
+            <p class="muted" data-i18n="settings_desc">Connection info, appearance and health.</p>
           </div>
-          <button id="settings-refresh" class="btn">Refresh</button>
+          <button id="settings-refresh" class="btn" data-i18n="refresh">Refresh</button>
         </div>
         <div class="settings-grid">
           <div class="glass card">
-            <div class="card-head"><h3>MCP Endpoint &amp; OAuth</h3></div>
+            <div class="card-head"><h3 data-i18n="settings_mcp_title">MCP Endpoint &amp; OAuth</h3></div>
             <div id="settings-mcp" class="kv-list"></div>
           </div>
           <div class="glass card">
-            <div class="card-head"><h3>Appearance</h3></div>
+            <div class="card-head"><h3 data-i18n="settings_appearance_title">Appearance</h3></div>
             <label class="check-row">
               <input id="settings-wave-toggle" type="checkbox" checked />
-              <span>Dynamic ASCII wave background</span>
+              <span data-i18n="settings_wave_label">Dynamic ASCII wave background</span>
             </label>
-            <p class="muted small">Slow monochrome field at ~10% opacity, pausing when the tab is hidden. Shifts emerald while jobs are active.</p>
+            <p class="muted small" data-i18n="settings_wave_desc">Slow monochrome field at ~10% opacity, pausing when the tab is hidden. Shifts emerald while jobs are active.</p>
           </div>
           <div class="glass card">
-            <div class="card-head"><h3>Health &amp; Version</h3></div>
+            <div class="card-head"><h3 data-i18n="settings_health_title">Health &amp; Version</h3></div>
             <div id="settings-health" class="kv-list"></div>
           </div>
         </div>
@@ -214,10 +221,10 @@
   <aside id="drawer" class="drawer" aria-hidden="true">
     <div class="drawer-head">
       <div>
-        <span class="eyebrow" id="drawer-eyebrow">Node</span>
-        <h3 id="drawer-title">Details</h3>
+        <span class="eyebrow" id="drawer-eyebrow" data-i18n="drawer_node">Node</span>
+        <h3 id="drawer-title" data-i18n="drawer_details">Details</h3>
       </div>
-      <button id="drawer-close" class="icon-btn" aria-label="Close drawer">✕</button>
+      <button id="drawer-close" class="icon-btn" aria-label="Close drawer" data-i18n-aria-label="close_drawer">✕</button>
     </div>
     <div id="drawer-body" class="drawer-body"></div>
   </aside>
